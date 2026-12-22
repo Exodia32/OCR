@@ -1,0 +1,15 @@
+# Visual Studio & .NET build outputs
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local presentation & report files (not part of source code)
+Teslim/
+*.pdf
+*.pptx
+*.docx
+SUNUM_NOTLARI.md
