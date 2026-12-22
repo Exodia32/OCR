@@ -18,6 +18,7 @@ public sealed class MainForm : Form
     private bool _isRunning;
 
     // Üst araç çubuğu kontrolleri
+    private Panel _leftScroll = null!;
     private Button _btnLoadImage = null!;
     private Button _btnGenerateSample = null!;
     private Button _btnRunOcr = null!;
@@ -154,30 +155,30 @@ public sealed class MainForm : Form
         };
         statusStrip.Items.AddRange(new ToolStripItem[] { _statusLabel, _statusProgress });
 
-        // 3. Ana içerik bölümü (Sol Kontrol Paneli + Sağ Sekmeler)
-        var mainSplit = new SplitContainer
+        // 3. Ana içerik bölümü (Sabit genişlikli Sol Kontrol Paneli + Ayırıcı + Sağ Sekmeler)
+        _leftScroll = new Panel
         {
-            Dock = DockStyle.Fill,
-            FixedPanel = FixedPanel.Panel1,
-            SplitterDistance = 315,
-            Panel1MinSize = 290,
-            BackColor = Color.FromArgb(226, 232, 240)
-        };
-
-        var leftScroll = new Panel
-        {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Left,
+            Width = 340,
             AutoScroll = true,
             BackColor = Color.FromArgb(248, 250, 252),
-            Padding = new Padding(8)
+            Padding = new Padding(10, 8, 10, 12)
         };
-        BuildLeftParameterPanel(leftScroll);
-        mainSplit.Panel1.Controls.Add(leftScroll);
+        BuildLeftParameterPanel(_leftScroll);
+
+        var leftDivider = new Panel
+        {
+            Dock = DockStyle.Left,
+            Width = 1,
+            BackColor = Color.FromArgb(203, 213, 225)
+        };
 
         var rightTabs = BuildRightTabControl();
-        mainSplit.Panel2.Controls.Add(rightTabs);
 
-        Controls.Add(mainSplit);
+        // WinForms dock sıralaması: Fill en önce, dış kenarlar en sonra eklenir.
+        Controls.Add(rightTabs);
+        Controls.Add(leftDivider);
+        Controls.Add(_leftScroll);
         Controls.Add(topBar);
         Controls.Add(statusStrip);
     }
@@ -201,38 +202,36 @@ public sealed class MainForm : Form
 
     private void BuildLeftParameterPanel(Panel parent)
     {
-        var stack = new FlowLayoutPanel
+        var stack = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            Width = 285
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 0,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
         };
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
         // Grup 1: Gürültü Giderme
-        var grpNoise = CreateGroupBox("1. Gürültü Giderme (Filtreleme)");
-        _cmbNoise = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250 };
-        _cmbNoise.Items.AddRange(new object[] { "Yok (Filtresiz)", "Gaussian Blur", "Median Blur" });
+        _cmbNoise = CreateComboBox("Yok (Filtresiz)", "Gaussian Blur", "Median Blur");
         _cmbNoise.SelectedIndex = 1;
         _cmbNoise.SelectedIndexChanged += OnParameterChanged;
 
-        _lblNoiseKernel = new Label { Text = "Çekirdek Boyutu (Kernel): 3x3", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+        _lblNoiseKernel = CreateParamLabel("Çekirdek Boyutu (Kernel): 3x3", topMargin: 6);
         _trkNoiseKernel = CreateTrackBar(0, 4, 1); // 0->1, 1->3, 2->5, 3->7, 4->9
         _trkNoiseKernel.ValueChanged += OnParameterChanged;
 
-        grpNoise.Controls.Add(CreateVerticalFlow(_cmbNoise, _lblNoiseKernel, _trkNoiseKernel));
+        var grpNoise = CreateGroupBox("1. Gürültü Giderme (Filtreleme)",
+            _cmbNoise, _lblNoiseKernel, _trkNoiseKernel);
 
         // Grup 2: Eşikleme
-        var grpThresh = CreateGroupBox("2. İkileştirme / Eşikleme (Threshold)");
-        _cmbThreshold = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250 };
-        _cmbThreshold.Items.AddRange(new object[]
-        {
+        _cmbThreshold = CreateComboBox(
             "Otsu (Otomatik Global)",
             "Adaptif Gaussian (Gölgeli Kağıt)",
             "Adaptif Mean",
-            "Sabit Eşik (Fixed)"
-        });
+            "Sabit Eşik (Fixed)");
         _cmbThreshold.SelectedIndex = 0;
         _cmbThreshold.SelectedIndexChanged += OnParameterChanged;
 
@@ -242,36 +241,36 @@ public sealed class MainForm : Form
             AutoSize = true,
             ForeColor = Color.FromArgb(37, 99, 235),
             Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            Margin = new Padding(0, 4, 0, 2)
+            Margin = new Padding(0, 6, 0, 2)
         };
 
-        _lblFixedThresh = new Label { Text = "Sabit Eşik Değeri: 128", AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+        _lblFixedThresh = CreateParamLabel("Sabit Eşik Değeri: 128", topMargin: 4);
         _trkFixedThresh = CreateTrackBar(0, 255, 128);
         _trkFixedThresh.TickFrequency = 32;
         _trkFixedThresh.ValueChanged += OnParameterChanged;
 
-        _lblAdaptiveBlock = new Label { Text = "Adaptif Blok Boyutu: 31x31", AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+        _lblAdaptiveBlock = CreateParamLabel("Adaptif Blok Boyutu: 31x31", topMargin: 4);
         _trkAdaptiveBlock = CreateTrackBar(1, 30, 15); // 2*val + 1 -> 3..61
         _trkAdaptiveBlock.ValueChanged += OnParameterChanged;
 
-        _lblAdaptiveC = new Label { Text = "Adaptif C Sabiti: 12", AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+        _lblAdaptiveC = CreateParamLabel("Adaptif C Sabiti: 12", topMargin: 4);
         _trkAdaptiveC = CreateTrackBar(-10, 30, 12);
         _trkAdaptiveC.ValueChanged += OnParameterChanged;
 
-        grpThresh.Controls.Add(CreateVerticalFlow(
+        var grpThresh = CreateGroupBox("2. İkileştirme / Eşikleme (Threshold)",
             _cmbThreshold,
             _lblComputedOtsu,
             _lblFixedThresh, _trkFixedThresh,
             _lblAdaptiveBlock, _trkAdaptiveBlock,
-            _lblAdaptiveC, _trkAdaptiveC));
+            _lblAdaptiveC, _trkAdaptiveC);
 
         // Grup 3: Belge Kırpma, Eğrilik & Morfoloji
-        var grpMorph = CreateGroupBox("3. Kağıt Kırpma, Eğrilik & Morfoloji");
         _chkDocumentCrop = new CheckBox
         {
             Text = "Belge Alanını Otomatik Kırp",
             Checked = true,
-            AutoSize = true
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 2)
         };
         _chkDocumentCrop.CheckedChanged += OnParameterChanged;
 
@@ -279,7 +278,8 @@ public sealed class MainForm : Form
         {
             Text = "Eğrilik Düzelt (Deskewing)",
             Checked = true,
-            AutoSize = true
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 2)
         };
         _chkDeskew.CheckedChanged += OnParameterChanged;
 
@@ -291,97 +291,127 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 2, 0, 6)
         };
 
-        _cmbMorph = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250 };
-        _cmbMorph.Items.AddRange(new object[]
-        {
+        _cmbMorph = CreateComboBox(
             "Yok",
             "Opening (Nokta Gürültüsü Temizle)",
             "Closing (Kopuk Harfleri Birleştir)",
             "Dilation (Yazıyı Kalınlaştır)",
-            "Erosion (Yazıyı İncelt)"
-        });
+            "Erosion (Yazıyı İncelt)");
         _cmbMorph.SelectedIndex = 0;
         _cmbMorph.SelectedIndexChanged += OnParameterChanged;
 
-        _lblMorphKernel = new Label { Text = "Morfoloji Çekirdeği: 3x3", AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+        _lblMorphKernel = CreateParamLabel("Morfoloji Çekirdeği: 3x3", topMargin: 6);
         _trkMorphKernel = CreateTrackBar(0, 3, 1); // 1, 3, 5, 7
         _trkMorphKernel.ValueChanged += OnParameterChanged;
 
-        grpMorph.Controls.Add(CreateVerticalFlow(_chkDocumentCrop, _chkDeskew, _lblSkewAngle, _cmbMorph, _lblMorphKernel, _trkMorphKernel));
+        var grpMorph = CreateGroupBox("3. Kağıt Kırpma, Eğrilik && Morfoloji",
+            _chkDocumentCrop, _chkDeskew, _lblSkewAngle, _cmbMorph, _lblMorphKernel, _trkMorphKernel);
 
         // Grup 4: Bölütleme
-        var grpSeg = CreateGroupBox("4. Bölütleme (Bounding Box)");
-        _lblDilateX = new Label { Text = "Yatay Birleştirme (X): 24 px", AutoSize = true };
+        _lblDilateX = CreateParamLabel("Yatay Birleştirme (X): 24 px");
         _trkDilateX = CreateTrackBar(5, 60, 24);
         _trkDilateX.ValueChanged += OnParameterChanged;
 
-        _lblDilateY = new Label { Text = "Dikey Birleştirme (Y): 4 px", AutoSize = true };
+        _lblDilateY = CreateParamLabel("Dikey Birleştirme (Y): 4 px", topMargin: 4);
         _trkDilateY = CreateTrackBar(1, 20, 4);
         _trkDilateY.ValueChanged += OnParameterChanged;
 
-        _lblMinArea = new Label { Text = "Min Kontur Alanı: 100 px²", AutoSize = true };
+        _lblMinArea = CreateParamLabel("Min Kontur Alanı: 100 px²", topMargin: 4);
         _trkMinArea = CreateTrackBar(20, 1000, 100);
         _trkMinArea.TickFrequency = 100;
         _trkMinArea.ValueChanged += OnParameterChanged;
 
-        grpSeg.Controls.Add(CreateVerticalFlow(
+        var grpSeg = CreateGroupBox("4. Bölütleme (Bounding Box)",
             _lblDilateX, _trkDilateX,
             _lblDilateY, _trkDilateY,
-            _lblMinArea, _trkMinArea));
+            _lblMinArea, _trkMinArea);
 
         // Grup 5: OCR Motoru
-        var grpOcr = CreateGroupBox("5. Tesseract OCR Ayarları");
-        _cmbLanguage = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250 };
-        _cmbLanguage.Items.AddRange(new object[] { "tur", "eng", "tur+eng" });
+        _cmbLanguage = CreateComboBox("tur", "eng", "tur+eng");
         _cmbLanguage.SelectedIndex = 0;
 
-        _cmbPsm = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250, Margin = new Padding(0, 6, 0, 0) };
-        _cmbPsm.Items.AddRange(new object[]
-        {
+        _cmbPsm = CreateComboBox(
             "Auto (Otomatik Sayfa Düzeni)",
             "SingleBlock (Tek Metin Bloğu)",
-            "SparseText (Dağınık Metin)"
-        });
+            "SparseText (Dağınık Metin)");
         _cmbPsm.SelectedIndex = 0;
 
-        grpOcr.Controls.Add(CreateVerticalFlow(
-            new Label { Text = "Dil Modeli (tessdata):", AutoSize = true },
+        var grpOcr = CreateGroupBox("5. Tesseract OCR Ayarları",
+            CreateParamLabel("Dil Modeli (tessdata):"),
             _cmbLanguage,
-            new Label { Text = "Sayfa Bölümleme Modu (PSM):", AutoSize = true, Margin = new Padding(0, 6, 0, 0) },
-            _cmbPsm));
+            CreateParamLabel("Sayfa Bölümleme Modu (PSM):", topMargin: 8),
+            _cmbPsm);
 
-        stack.Controls.AddRange(new Control[] { grpNoise, grpThresh, grpMorph, grpSeg, grpOcr });
+        foreach (var grp in new[] { grpNoise, grpThresh, grpMorph, grpSeg, grpOcr })
+        {
+            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            stack.Controls.Add(grp, 0, stack.RowCount++);
+        }
+
         parent.Controls.Add(stack);
 
         UpdateThresholdControlStates();
     }
 
-    private static GroupBox CreateGroupBox(string title)
+    private static ComboBox CreateComboBox(params object[] items)
     {
-        return new GroupBox
+        var cmb = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 2, 0, 2)
+        };
+        cmb.Items.AddRange(items);
+        return cmb;
+    }
+
+    private static Label CreateParamLabel(string text, int topMargin = 0)
+    {
+        return new Label
+        {
+            Text = text,
+            AutoSize = true,
+            Margin = new Padding(0, topMargin, 0, 2)
+        };
+    }
+
+    private static GroupBox CreateGroupBox(string title, params Control[] children)
+    {
+        var group = new GroupBox
         {
             Text = title,
+            Dock = DockStyle.Top,
             AutoSize = true,
-            Width = 278,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10, 8, 10, 10),
             Margin = new Padding(0, 0, 0, 10),
             Font = new Font("Segoe UI", 9F, FontStyle.Bold),
             ForeColor = Color.FromArgb(30, 41, 59)
         };
-    }
 
-    private static FlowLayoutPanel CreateVerticalFlow(params Control[] controls)
-    {
-        var panel = new FlowLayoutPanel
+        var inner = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 0,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
             Font = new Font("Segoe UI", 9F, FontStyle.Regular)
         };
-        panel.Controls.AddRange(controls);
-        return panel;
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+        foreach (var child in children)
+        {
+            if (child is ComboBox or TrackBar)
+                child.Dock = DockStyle.Top;
+            inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            inner.Controls.Add(child, 0, inner.RowCount++);
+        }
+
+        group.Controls.Add(inner);
+        return group;
     }
 
     private static TrackBar CreateTrackBar(int min, int max, int val)
@@ -391,10 +421,11 @@ public sealed class MainForm : Form
             Minimum = min,
             Maximum = max,
             Value = val,
-            Width = 250,
             Height = 32,
+            Dock = DockStyle.Top,
             TickStyle = TickStyle.BottomRight,
-            AutoSize = false
+            AutoSize = false,
+            Margin = new Padding(0, 0, 0, 2)
         };
     }
 
@@ -485,12 +516,11 @@ public sealed class MainForm : Form
 
         var ocrSplit = new SplitContainer
         {
-            Dock = DockStyle.Fill,
-            SplitterDistance = 520
+            Dock = DockStyle.Fill
         };
         ocrSplit.SizeChanged += (_, _) =>
         {
-            if (ocrSplit.Width > 100)
+            if (ocrSplit.Width > 200)
                 ocrSplit.SplitterDistance = ocrSplit.Width / 2;
         };
 
@@ -630,6 +660,8 @@ public sealed class MainForm : Form
 
     private async void MainForm_Load(object? sender, EventArgs e)
     {
+        ActiveControl = _btnRunOcr;
+        _leftScroll.AutoScrollPosition = new System.Drawing.Point(0, 0);
         LoadGeneratedSample();
         await RunFullPipelineAsync();
     }
@@ -852,10 +884,15 @@ public sealed class MainForm : Form
 
     private void SetBusyUi(bool busy, string? statusText)
     {
+        var savedScroll = new System.Drawing.Point(-_leftScroll.AutoScrollPosition.X, -_leftScroll.AutoScrollPosition.Y);
+        if (busy)
+            ActiveControl = _chkLivePreview;
+
         _btnRunOcr.Enabled = !busy;
         _btnLoadImage.Enabled = !busy;
         _btnGenerateSample.Enabled = !busy;
         _statusProgress.Visible = busy;
+        _leftScroll.AutoScrollPosition = savedScroll;
         if (!string.IsNullOrEmpty(statusText))
             _statusLabel.Text = statusText;
     }
